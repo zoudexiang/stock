@@ -91,7 +91,6 @@ def generate_section_html():
     df_latest = df_latest.sort_values(by="rise_10day", ascending=False).reset_index(drop=True)
     section_name_list = df_latest["section_name"].unique().tolist()
 
-    # 查询板块近3个月全部历史数据
     name_placeholder = ",".join([f"'{n}'" for n in section_name_list])
     history_sql = f"""
     SELECT
@@ -107,6 +106,7 @@ def generate_section_html():
     df_history["dt"] = pd.to_datetime(df_history["dt"])
 
     end_dt = df_history["dt"].max()
+    # 查询板块近3个月全部历史数据
     start_dt = end_dt - pd.DateOffset(months=3)
     df_history = df_history[df_history["dt"] >= start_dt].copy()
 

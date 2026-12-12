@@ -246,8 +246,8 @@ class AKShareStockDataFetcher:
 
 if __name__ == '__main__':
     # 配置参数
-    START_DATE = '2025-01-01'
-    END_DATE = '2026-03-13'
+    START_DATE = '2026-12-09'
+    END_DATE = '2026-12-09'
     SAVE_INTERVAL = 50
 
     # 初始化并执行
