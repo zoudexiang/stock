@@ -78,6 +78,8 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
                         row_number() over(partition by code order by dt desc) as s
                     from stock_detail
                     where dt>=date_sub(curdate(), interval 10 day)
+                        and code not like '688%%' 
+                        and upper(stock_name) not like '%%ST%%' 
                 ) t
                 where s<=2
             ) t
