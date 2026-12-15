@@ -338,8 +338,10 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
 
 if __name__ == "__main__":
     start_time = time.time()
+    # 底部：现价要求在近 30 个自然日内 [0.9 ~ 1.25] 倍最低价范围内
     lower_begin_times=0.9
     lower_end_times=1.25
+    # 顶部：现价要求在近 30 个自然日内 [1.15 ~ +∞) 倍最高价
     high_times=1.15
     generate_low_osc_html(lower_begin_times, lower_end_times, high_times)
     end_time = time.time()
