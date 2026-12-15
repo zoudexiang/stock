@@ -74,7 +74,9 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
                     dt, code, rise
                 from (
                     select
-                        dt, code, rise,
+                        dt, 
+                        code, 
+                        rise,
                         row_number() over(partition by code order by dt desc) as s
                     from stock_detail
                     where dt>=date_sub(curdate(), interval 10 day)
@@ -89,18 +91,31 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
         where num=2
     ) a join (
         select
-            code, stock_name, price_close, min_price_mult, max_price_mult
+            code, 
+            stock_name, 
+            price_close, 
+            min_price_mult, 
+            max_price_mult
         from (
             select
-                a.code, a.stock_name, a.price_close,
+                a.code, 
+                a.stock_name, 
+                a.price_close,
                 round(b.price_min / a.price_close, 2) as min_price_mult,
                 round(b.price_max / a.price_close, 2) as max_price_mult
             from (
-                select code, stock_name, price_close
+                select 
+                    code, 
+                    stock_name, 
+                    price_close
                 from stock_detail
                 where dt=curdate()
             ) a join (
-                select code, min(price_lowest) as price_min, max(price_highest) as price_max
+                -- 最近 30个自然日 最低、最高价格
+                select 
+                    code, 
+                    min(price_lowest) as price_min, 
+                    max(price_highest) as price_max
                 from stock_detail
                 where dt>=date_sub(curdate(), interval 30 day)
                 group by code
