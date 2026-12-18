@@ -85,7 +85,7 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
                 ) t
                 where s<=2
             ) t
-            where rise>=-3 and rise<=3
+            where rise>=-3.5 and rise<=3.5
             group by code
         ) t
         where num=2
