@@ -55,7 +55,7 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
 
     print("📥 加载低震荡选股数据...")
 
-    sql_filter = f"""
+    old_sql_filter = f"""
     select
         a.code,
         b.stock_name,
@@ -101,13 +101,16 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
                 a.code, 
                 a.stock_name, 
                 a.price_close,
-                round(b.price_min / a.price_close, 2) as min_price_mult,
-                round(b.price_max / a.price_close, 2) as max_price_mult
+                -- 最近 30 个自然日 最低价格相较于今日最低价
+                round(b.price_min / a.price_lowest, 2) as min_price_mult,
+                -- 最近 30 个自然日 最高价格相较于今日最低价
+                round(b.price_max / a.price_lowest, 2) as max_price_mult
             from (
                 select 
                     code, 
                     stock_name, 
-                    price_close
+                    price_close,
+                    price_lowest
                 from stock_detail
                 where dt=curdate()
             ) a join (
@@ -127,6 +130,49 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
     ) b on a.code=b.code
     order by max_price_mult desc;
     """
+
+    # 去除掉规则 1 后的 sql 逻辑
+    sql_filter = f'''
+    select
+        code, 
+        stock_name, 
+        price_close, 
+        min_price_mult as price_lowest_close_times,
+        max_price_mult as price_highest_close_times
+    from (
+        select
+            a.code, 
+            a.stock_name, 
+            a.price_close,
+            -- 最近 30 个自然日 最低价格相较于今日最低价
+            round(b.price_min / a.price_lowest, 2) as min_price_mult,
+            -- 最近 30 个自然日 最高价格相较于今日最低价
+            round(b.price_max / a.price_lowest, 2) as max_price_mult
+        from (
+            select 
+                code, 
+                stock_name, 
+                price_close,
+                price_lowest
+            from stock_detail
+            -- where dt=curdate()
+            where dt='2026-12-18'
+        ) a join (
+            -- 最近 30个自然日 最低、最高价格
+            select 
+                code, 
+                min(price_lowest) as price_min, 
+                max(price_highest) as price_max
+            from stock_detail
+            where dt>=date_sub('2026-12-18', interval 30 day)
+            group by code
+        ) b on a.code=b.code
+    ) t
+    where min_price_mult >= {lower_begin_times}
+      and min_price_mult <= {lower_end_times}
+      and max_price_mult >= {high_times}
+    order by max_price_mult desc;
+    '''
 
     df = pd.read_sql(text(sql_filter), engine)
     if df.empty:
@@ -194,10 +240,10 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
 
     rule_text = (
         f"选股规则：<br/>"
-        f"1.最近连续2个交易日涨跌幅绝对值都在3%以内<br/>"
-        f"2.近30自然日最低价/现价 {lower_begin_times}~{lower_end_times}倍<br/>"
-        f"3.近30自然日最高价 ≥ 现价{high_times}倍<br/>"
-        f"板块内排序：最高价相对现价倍数越大，越靠前"
+        f"1.最近连续2个交易日涨跌幅绝对值都在3%以内（废弃）<br/>"
+        f"2.近30自然日最低价/今日最低价 {lower_begin_times}~{lower_end_times}倍<br/>"
+        f"3.近30自然日最高价 ≥ 今日最低价{high_times}倍<br/>"
+        f"板块内排序：最高价相对今日最低价倍数越大，越靠前"
     )
 
     print("🌍 生成选股HTML页面...")
@@ -206,7 +252,7 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
     <html lang="zh-CN">
     <head>
         <meta charset="UTF-8">
-        <title>近期窄幅震荡，30日高点≥现价 K线看板</title>
+        <title>近期窄幅震荡，30日高点≥今日最低价 K 线看板</title>
         <style>
             *{box-sizing:border-box;margin:0;padding:0;font-family:Microsoft YaHei}
             body{background:#f5f7fa;padding:20px}
@@ -240,7 +286,7 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
     <body>
         <div class="container">
             <div class="rule-wrap">''' + rule_text + '''</div>
-            <h1 class="title">📊 窄幅震荡蓄势个股 K线看板</h1>
+            <h1 class="title">📊 窄幅震荡蓄势个股 K 线看板</h1>
             <div class="col-switch">
                 <button class="col-btn" onclick="changeColumns(2)">2列</button>
                 <button class="col-btn active" onclick="changeColumns(3)">3列</button>
@@ -281,7 +327,7 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
                 <img src="{img}">
             </div>
             '''
-        html += "</div>"
+        html += "</div>" 
 
     html += '''
         <script>
@@ -338,10 +384,10 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
 
 if __name__ == "__main__":
     start_time = time.time()
-    # 底部：现价要求在近 30 个自然日内 [0.9 ~ 1.25] 倍最低价范围内
+    # 底部：今日最低价要求在近 30 个自然日内 [0.9 ~ 1.25] 倍最低价范围内
     lower_begin_times=0.9
     lower_end_times=1.25
-    # 顶部：现价要求在近 30 个自然日内 [1.15 ~ +∞) 倍最高价
+    # 顶部：今日最低价要求在近 30 个自然日内 [1.15 ~ +∞) 倍最高价
     high_times=1.15
     generate_low_osc_html(lower_begin_times, lower_end_times, high_times)
     end_time = time.time()
