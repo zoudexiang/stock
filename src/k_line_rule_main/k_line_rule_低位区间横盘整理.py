@@ -157,6 +157,8 @@ def generate_low_osc_html(lower_begin_times, lower_end_times, high_times):
             from stock_detail
             -- where dt=curdate()
             where dt='2026-12-18'
+                and code not like '688%%' 
+                and upper(stock_name) not like '%%ST%%'
         ) a join (
             -- 最近 30个自然日 最低、最高价格
             select 
